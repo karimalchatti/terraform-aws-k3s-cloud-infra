@@ -1,0 +1,37 @@
+name: Terraform & Ansible CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.14.0"
+
+      - name: Check Terraform formatting
+        working-directory: terraform
+        run: terraform fmt -check -recursive
+
+      - name: Initialize Terraform (backend=false)
+        working-directory: terraform
+        run: terraform init -backend=false
+
+      - name: Validate Terraform configuration
+        working-directory: terraform
+        run: terraform validate
+
+      - name: Install Ansible & validate playbook syntax
+        run: |
+          pip install --quiet ansible-core
+          printf "[k3s_nodes]\n127.0.0.1\n" > ansible/inventory.ini
+          ansible-playbook -i ansible/inventory.ini ansible/deploy_k3s.yml --syntax-check
