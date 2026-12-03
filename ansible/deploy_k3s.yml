@@ -1,0 +1,108 @@
+---
+- name: Provision k3s Single-Node Cluster and Deploy Cloud Web App
+  hosts: k3s_nodes
+  become: true
+
+  tasks:
+    - name: Update apt cache and install prerequisite packages
+      apt:
+        name:
+          - curl
+          - ca-certificates
+        state: present
+        update_cache: true
+
+    - name: Install lightweight Kubernetes (k3s) if not already installed
+      shell: curl -sfL https://get.k3s.io | sh -
+      args:
+        creates: /usr/local/bin/k3s
+
+    - name: Wait for k3s node to become Ready
+      command: k3s kubectl get nodes
+      register: k3s_nodes_out
+      until: "'Ready' in k3s_nodes_out.stdout"
+      retries: 15
+      delay: 5
+      changed_when: false
+
+    - name: Create Kubernetes manifest directory
+      file:
+        path: /opt/k3s-manifests
+        state: directory
+        mode: "0755"
+
+    - name: Write declarative Namespace, ConfigMap, Deployment, and NodePort 30080 manifest
+      copy:
+        dest: /opt/k3s-manifests/cloud-app.yaml
+        mode: "0644"
+        content: |
+          apiVersion: v1
+          kind: Namespace
+          metadata:
+            name: cloud-capstone
+          ---
+          apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: web-html
+            namespace: cloud-capstone
+          data:
+            index.html: |
+              <h1>Provisioned by Terraform + Configured by Ansible + Running on k3s (AWS Stockholm)</h1>
+              <p>Zero manual clicks — full Cloud IaC + Configuration Management + Kubernetes!</p>
+          ---
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: cloud-web
+            namespace: cloud-capstone
+          spec:
+            replicas: 2
+            selector:
+              matchLabels:
+                app: cloud-web
+            template:
+              metadata:
+                labels:
+                  app: cloud-web
+              spec:
+                containers:
+                  - name: nginx
+                    image: nginx:alpine
+                    ports:
+                      - containerPort: 80
+                    resources:
+                      requests:
+                        cpu: "50m"
+                        memory: "32Mi"
+                      limits:
+                        cpu: "150m"
+                        memory: "64Mi"
+                    volumeMounts:
+                      - name: html
+                        mountPath: /usr/share/nginx/html
+                volumes:
+                  - name: html
+                    configMap:
+                      name: web-html
+          ---
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: cloud-web-nodeport
+            namespace: cloud-capstone
+          spec:
+            type: NodePort
+            selector:
+              app: cloud-web
+            ports:
+              - port: 80
+                targetPort: 80
+                nodePort: 30080
+
+    - name: Apply Kubernetes workload to k3s cluster
+      command: k3s kubectl apply -f /opt/k3s-manifests/cloud-app.yaml
+
+    - name: Wait for cloud-web Deployment rollout to complete
+      command: k3s kubectl rollout status deployment/cloud-web -n cloud-capstone --timeout=90s
+      changed_when: false
