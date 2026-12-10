@@ -1,4 +1,5 @@
 # Terraform + Ansible + k3s Cloud Infrastructure (AWS eu-north-1)
+<img width="1344" height="756" alt="image" src="https://github.com/user-attachments/assets/0d34f4f5-c6a3-49a5-9ffb-594de53fad0a" />
 
 Automated, zero-click cloud provisioning pipeline that builds an isolated AWS network and EC2 compute stack with **Terraform**, dynamically generates an **Ansible** inventory, configures **k3s (Kubernetes)** over SSH, deploys a resource-capped containerized web workload, and tears everything down cleanly ($0.00 idle spend).
 
