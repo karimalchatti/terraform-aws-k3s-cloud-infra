@@ -64,5 +64,5 @@ Automated, zero-click cloud provisioning pipeline that builds an isolated AWS ne
 ## Real Engineering Issue Debugged
 * **Intel macOS (`x86_64`) Python `cryptography` Build Failure:** Installing `ansible-core` under Python 3.9 attempted to compile `cryptography` from Rust/OpenSSL source and failed on `openssl-sys`. Resolved cleanly by enforcing prebuilt binary wheels (`pip install --only-binary=:all: "cryptography<43" ansible-core`) inside an isolated virtual environment.
 
-## Cloud Infrastructure Architecture
+
 
